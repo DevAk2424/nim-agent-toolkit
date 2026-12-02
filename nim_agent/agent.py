@@ -1,9 +1,10 @@
 """The agent: retrieve -> plan (tool use) -> execute -> synthesize.
 
-Loop (identical in mock and NIM mode; only the LLM client differs):
+Loop (identical in mock and every provider mode; only the LLM client
+differs):
 1. Retrieve the top-k passages for the question (RAG).
 2. Ask the LLM for a tool plan (JSON). The mock client answers by
-   rules; the NIM client answers by generation; on a bad/empty plan
+   rules; a real provider answers by generation; on a bad/empty plan
    the rule-based planner is the fallback.
 3. Execute at most one tool call (calculator / lookup_config /
    search_docs) and record the observation.
@@ -11,10 +12,11 @@ Loop (identical in mock and NIM mode; only the LLM client differs):
    the tool observation, with citations. On LLM error/empty output,
    a deterministic template synthesizes instead.
 
-Every answer is tagged ``source``: "mock" (mock client), "nim"
-(NVIDIA NIM), or "template" (deterministic fallback). The agent never
-raises for a bad question: unknown questions get an explicit
-"I don't know based on the provided documents." refusal.
+Every answer is tagged ``source``: "mock" (mock client), the provider
+name ("nim" | "openai" | "anthropic" | "meta"), or "template"
+(deterministic fallback). The agent never raises for a bad question:
+unknown questions get an explicit "I don't know based on the provided
+documents." refusal.
 """
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .llm import MockLLMClient, NIMClient
+from .llm import MockLLMClient, make_client
 from .retriever import Passage, Retriever
 from .tools import calculator, extract_config_key, lookup_config, search_docs
 
@@ -51,7 +53,7 @@ _CONFIG_WORDS = ("rollout", "subscriber", "temperature", "top-k", "top k", "mode
 @dataclass
 class Answer:
     text: str
-    source: str  # "mock" | "nim" | "template"
+    source: str  # "mock" | provider name ("nim" | "openai" | "anthropic" | "meta") | "template"
     citations: list[str] = field(default_factory=list)
     tool_calls: list[dict] = field(default_factory=list)
     latency_ms: float = 0.0
@@ -93,11 +95,12 @@ class Agent:
         self.top_k = top_k
 
     @classmethod
-    def from_env(cls, docs_dir: str | Path):
-        """NIM mode iff an NVIDIA key is configured, else mock mode."""
-        client = NIMClient.from_env()
+    def from_env(cls, docs_dir: str | Path, provider=None):
+        """Provider mode (NIM by default) iff its key is configured,
+        else mock mode."""
+        client = make_client(provider)
         if client is not None:
-            return cls(docs_dir, llm=client, mode="nim")
+            return cls(docs_dir, llm=client, mode=client.provider)
         return cls(docs_dir, llm=MockLLMClient(), mode="mock")
 
     # -- plan ---------------------------------------------------------

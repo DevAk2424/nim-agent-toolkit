@@ -1,16 +1,27 @@
-"""LLM clients: a real NVIDIA NIM client and a deterministic mock.
+"""LLM providers behind one small interface.
 
-The two clients share one interface (``complete(prompt) -> str``) so the
-agent loop is identical in both modes. The mock is NOT an LLM: it is a
-rule-based stand-in that answers the agent's two prompt types (plan,
-synthesize) deterministically, so the full agent runs offline with no
-key and no network. Every answer the agent returns is tagged with its
-source (``mock`` | ``nim`` | ``template``) — see ``agent.py``.
+The agent talks to exactly one interface — ``LLMClient.complete(prompt,
+system=None) -> str`` — and the model behind it is chosen by provider:
 
-NIM preset (same as the feature-flag project's explainer):
-- base URL ``https://integrate.api.nvidia.com/v1``
-- model ``meta/llama-3.1-8b-instruct``
-- key from ``NVIDIA_API_KEY`` (or ``NGC_API_KEY``)
+- ``nim`` (default) — NVIDIA NIM, OpenAI-compatible endpoint
+  (``https://integrate.api.nvidia.com/v1``, model
+  ``meta/llama-3.1-8b-instruct``, key from ``NVIDIA_API_KEY``).
+- ``openai`` — OpenAI chat completions (``https://api.openai.com/v1``,
+  model ``gpt-4o-mini``, key from ``OPENAI_API_KEY``).
+- ``anthropic`` (alias ``claude``) — Anthropic Messages API
+  (``https://api.anthropic.com/v1/messages``, model
+  ``claude-sonnet-4-20250514``, key from ``ANTHROPIC_API_KEY``).
+- ``meta`` (alias ``llama``) — Meta's Llama models through any
+  OpenAI-compatible host (default: NIM's endpoint with
+  ``meta/llama-3.1-70b-instruct``; override with ``LLAMA_BASE_URL`` /
+  ``LLAMA_MODEL``). Llama is open weights — there is no Meta-hosted
+  API — so "meta" means "a Llama model served by a compatible host".
+
+``make_client(provider)`` builds the configured provider (NIM by
+default) or returns None when its key is missing, so callers can fall
+back to the mock. The mock client below is a deterministic stand-in
+used for offline tests and evals; every answer the agent returns is
+tagged with its source (``mock`` | provider name | ``template``).
 """
 from __future__ import annotations
 
@@ -23,6 +34,12 @@ from typing import Protocol
 
 NIM_BASE_URL = "https://integrate.api.nvidia.com/v1"
 NIM_DEFAULT_MODEL = "meta/llama-3.1-8b-instruct"
+OPENAI_BASE_URL = "https://api.openai.com/v1"
+OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
+ANTHROPIC_BASE_URL = "https://api.anthropic.com"
+ANTHROPIC_API_VERSION = "2023-06-01"
+ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-4-20250514"
+LLAMA_DEFAULT_MODEL = "meta/llama-3.1-70b-instruct"
 
 
 class LLMClient(Protocol):
@@ -30,34 +47,22 @@ class LLMClient(Protocol):
         ...
 
 
-class NIMClient:
-    """Minimal OpenAI-compatible chat client pointed at a NIM endpoint.
+class OpenAICompatibleClient:
+    """Minimal OpenAI-compatible chat client (NIM, OpenAI, Llama hosts).
 
     ``urlopen`` is injectable so tests can drive it without a network.
     """
 
-    def __init__(self, api_key, base_url=NIM_BASE_URL,
-                 model=NIM_DEFAULT_MODEL, timeout=30, urlopen=None):
+    provider = "openai-compatible"
+
+    def __init__(self, api_key, base_url, model, timeout=30, urlopen=None):
         if not api_key:
-            raise ValueError("NIMClient requires an API key")
+            raise ValueError(f"{self.provider} client requires an API key")
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout = timeout
         self._urlopen = urlopen or urllib.request.urlopen
-
-    @classmethod
-    def from_env(cls, env=None):
-        """Return a client iff a NIM key is configured, else None."""
-        env = os.environ if env is None else env
-        key = env.get("NVIDIA_API_KEY") or env.get("NGC_API_KEY")
-        if not key:
-            return None
-        return cls(
-            key,
-            base_url=env.get("NIM_BASE_URL") or env.get("LLM_BASE_URL") or NIM_BASE_URL,
-            model=env.get("NIM_MODEL") or env.get("LLM_MODEL") or NIM_DEFAULT_MODEL,
-        )
 
     def complete(self, prompt: str, system: str | None = None) -> str:
         messages = []
@@ -82,15 +87,206 @@ class NIMClient:
         try:
             with self._urlopen(req, timeout=self.timeout) as resp:
                 if resp.status != 200:
-                    raise RuntimeError(f"NIM API returned HTTP {resp.status}")
+                    raise RuntimeError(
+                        f"{self.provider} API returned HTTP {resp.status}")
                 payload = json.loads(resp.read().decode())
         except urllib.error.URLError as e:
-            raise RuntimeError(f"NIM API unreachable: {e}") from e
+            raise RuntimeError(f"{self.provider} API unreachable: {e}") from e
         try:
             text = payload["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as e:
-            raise RuntimeError("NIM API returned a malformed response") from e
+            raise RuntimeError(
+                f"{self.provider} API returned a malformed response") from e
         return (text or "").strip()
+
+
+class NIMClient(OpenAICompatibleClient):
+    """NVIDIA NIM preset (default provider)."""
+
+    provider = "nim"
+
+    def __init__(self, api_key, base_url=NIM_BASE_URL,
+                 model=NIM_DEFAULT_MODEL, timeout=30, urlopen=None):
+        super().__init__(api_key, base_url, model, timeout, urlopen)
+
+    @classmethod
+    def from_env(cls, env=None):
+        """Return a client iff a NIM key is configured, else None."""
+        env = os.environ if env is None else env
+        key = env.get("NVIDIA_API_KEY") or env.get("NGC_API_KEY")
+        if not key:
+            return None
+        return cls(
+            key,
+            base_url=env.get("NIM_BASE_URL") or env.get("LLM_BASE_URL") or NIM_BASE_URL,
+            model=env.get("NIM_MODEL") or env.get("LLM_MODEL") or NIM_DEFAULT_MODEL,
+        )
+
+
+class OpenAIClient(OpenAICompatibleClient):
+    """OpenAI preset."""
+
+    provider = "openai"
+
+    def __init__(self, api_key, base_url=OPENAI_BASE_URL,
+                 model=OPENAI_DEFAULT_MODEL, timeout=30, urlopen=None):
+        super().__init__(api_key, base_url, model, timeout, urlopen)
+
+    @classmethod
+    def from_env(cls, env=None):
+        env = os.environ if env is None else env
+        key = env.get("OPENAI_API_KEY")
+        if not key:
+            return None
+        return cls(
+            key,
+            base_url=env.get("OPENAI_BASE_URL") or env.get("LLM_BASE_URL") or OPENAI_BASE_URL,
+            model=env.get("OPENAI_MODEL") or env.get("LLM_MODEL") or OPENAI_DEFAULT_MODEL,
+        )
+
+
+class MetaClient(OpenAICompatibleClient):
+    """Meta Llama preset: a Llama model on an OpenAI-compatible host.
+
+    Llama is open weights, so there is no Meta-hosted API to call —
+    the host is any OpenAI-compatible endpoint serving a Llama model.
+    Default is NIM's endpoint with the 70B instruct model; point
+    ``LLAMA_BASE_URL`` at another host to use a different one. Key
+    comes from ``LLAMA_API_KEY``, falling back to the NVIDIA key when
+    the host is NIM's endpoint.
+    """
+
+    provider = "meta"
+
+    def __init__(self, api_key, base_url=NIM_BASE_URL,
+                 model=LLAMA_DEFAULT_MODEL, timeout=30, urlopen=None):
+        super().__init__(api_key, base_url, model, timeout, urlopen)
+
+    @classmethod
+    def from_env(cls, env=None):
+        env = os.environ if env is None else env
+        key = (env.get("LLAMA_API_KEY")
+               or env.get("NVIDIA_API_KEY") or env.get("NGC_API_KEY"))
+        if not key:
+            return None
+        return cls(
+            key,
+            base_url=env.get("LLAMA_BASE_URL") or env.get("LLM_BASE_URL") or NIM_BASE_URL,
+            model=env.get("LLAMA_MODEL") or env.get("LLM_MODEL") or LLAMA_DEFAULT_MODEL,
+        )
+
+
+class ClaudeClient:
+    """Anthropic Messages API client (Claude).
+
+    ``urlopen`` is injectable so tests can drive it without a network.
+    """
+
+    provider = "anthropic"
+
+    def __init__(self, api_key, base_url=ANTHROPIC_BASE_URL,
+                 model=ANTHROPIC_DEFAULT_MODEL, timeout=30, urlopen=None):
+        if not api_key:
+            raise ValueError("anthropic client requires an API key")
+        self.api_key = api_key
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.timeout = timeout
+        self._urlopen = urlopen or urllib.request.urlopen
+
+    @classmethod
+    def from_env(cls, env=None):
+        env = os.environ if env is None else env
+        key = env.get("ANTHROPIC_API_KEY")
+        if not key:
+            return None
+        return cls(
+            key,
+            base_url=env.get("ANTHROPIC_BASE_URL") or ANTHROPIC_BASE_URL,
+            model=env.get("ANTHROPIC_MODEL") or env.get("LLM_MODEL") or ANTHROPIC_DEFAULT_MODEL,
+        )
+
+    def complete(self, prompt: str, system: str | None = None) -> str:
+        body: dict = {
+            "model": self.model,
+            "max_tokens": 500,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        if system:
+            body["system"] = system
+        req = urllib.request.Request(
+            self.base_url + "/v1/messages",
+            data=json.dumps(body).encode(),
+            headers={
+                "Content-Type": "application/json",
+                "x-api-key": self.api_key,
+                "anthropic-version": ANTHROPIC_API_VERSION,
+            },
+            method="POST",
+        )
+        try:
+            with self._urlopen(req, timeout=self.timeout) as resp:
+                if resp.status != 200:
+                    raise RuntimeError(
+                        f"anthropic API returned HTTP {resp.status}")
+                payload = json.loads(resp.read().decode())
+        except urllib.error.URLError as e:
+            raise RuntimeError(f"anthropic API unreachable: {e}") from e
+        try:
+            parts = payload["content"]
+            text = "".join(p.get("text", "") for p in parts
+                           if p.get("type") == "text")
+        except (KeyError, TypeError, AttributeError) as e:
+            raise RuntimeError(
+                "anthropic API returned a malformed response") from e
+        return text.strip()
+
+
+_PROVIDER_ALIASES = {
+    "nim": "nim",
+    "openai": "openai",
+    "anthropic": "anthropic",
+    "claude": "anthropic",
+    "meta": "meta",
+    "llama": "meta",
+}
+_PROVIDER_CLASSES = {
+    "nim": NIMClient,
+    "openai": OpenAIClient,
+    "anthropic": ClaudeClient,
+    "meta": MetaClient,
+}
+_PROVIDER_KEY_HINTS = {
+    "nim": "NVIDIA_API_KEY (or NGC_API_KEY)",
+    "openai": "OPENAI_API_KEY",
+    "anthropic": "ANTHROPIC_API_KEY",
+    "meta": "LLAMA_API_KEY (or NVIDIA_API_KEY)",
+}
+
+
+def make_client(provider=None, env=None, model=None, base_url=None):
+    """Build the configured provider client, or None if its key is missing.
+
+    ``provider`` is one of ``nim`` (default), ``openai``, ``anthropic``
+    (alias ``claude``), ``meta`` (alias ``llama``); it defaults to the
+    ``LLM_PROVIDER`` env var, then ``nim``. Raises ValueError on an
+    unknown provider name.
+    """
+    env = os.environ if env is None else env
+    name = (provider or env.get("LLM_PROVIDER") or "nim").lower()
+    if name not in _PROVIDER_ALIASES:
+        raise ValueError(
+            f"unknown LLM provider {provider!r} "
+            f"(want one of: nim, openai, anthropic, meta)")
+    name = _PROVIDER_ALIASES[name]
+    client = _PROVIDER_CLASSES[name].from_env(env)
+    if client is None:
+        return None
+    if model:
+        client.model = model
+    if base_url:
+        client.base_url = base_url.rstrip("/")
+    return client
 
 
 # ---------------------------------------------------------------------------

@@ -7,8 +7,10 @@ Runs every case in ``cases.json`` against the agent and checks:
 - the expected tool was used (``tool``), when one is specified
 - the expected docs are cited (``citations``), when any are specified
 
-Default mode is mock (offline, deterministic, no key). ``--nim`` runs
-the same cases against the live NIM endpoint (needs NVIDIA_API_KEY).
+Default mode is mock (offline, deterministic, no key). ``--provider``
+runs the same cases against a live provider (NIM by default; also
+``openai``, ``anthropic``/``claude``, ``meta``/``llama``) — each needs
+its own API key. ``--nim`` is shorthand for ``--provider nim``.
 
 Exit code is 0 iff every case passes; a summary table is printed.
 """
@@ -23,7 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from nim_agent.agent import Agent  # noqa: E402
-from nim_agent.llm import MockLLMClient, NIMClient  # noqa: E402
+from nim_agent.llm import MockLLMClient, _PROVIDER_KEY_HINTS, make_client  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
@@ -81,19 +83,30 @@ def run_evals(agent: Agent, cases: list[dict]) -> dict:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Run the agent evals.")
+    parser.add_argument("--provider", default=None,
+                        choices=["nim", "openai", "anthropic", "claude", "meta", "llama"],
+                        help="Live provider to evaluate (default: mock).")
     parser.add_argument("--nim", action="store_true",
-                        help="Run against live NIM (needs NVIDIA_API_KEY).")
+                        help="Shorthand for --provider nim.")
     parser.add_argument("--cases", default=str(HERE / "cases.json"))
     parser.add_argument("--docs", default=str(HERE.parent / "docs"))
     args = parser.parse_args(argv)
 
-    if args.nim:
-        client = NIMClient.from_env()
+    live = args.nim or args.provider is not None
+    if live:
+        provider = "nim" if args.nim else args.provider
+        try:
+            client = make_client(provider)
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
         if client is None:
-            print("error: --nim needs NVIDIA_API_KEY (or NGC_API_KEY) set.",
+            canonical = {"claude": "anthropic", "llama": "meta"}.get(provider, provider)
+            hint = _PROVIDER_KEY_HINTS.get(canonical, "")
+            print(f"error: --provider {provider} needs {hint} set.",
                   file=sys.stderr)
             return 2
-        agent = Agent(args.docs, llm=client, mode="nim")
+        agent = Agent(args.docs, llm=client, mode=client.provider)
     else:
         agent = Agent(args.docs, llm=MockLLMClient(), mode="mock")
 
