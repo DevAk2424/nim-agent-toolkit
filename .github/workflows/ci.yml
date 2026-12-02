@@ -1,0 +1,34 @@
+# GitHub Actions CI for nim-agent-toolkit.
+#
+# This file is the repo's CI — not to be confused with workflow.yml
+# at the repo root, which is a NeMo Agent Toolkit workflow config
+# (validated separately by the `nat validate` step below).
+#
+# Mock mode only: no API keys, no network, no GPU. The live provider
+# paths are exercised in the unit tests with an injected transport.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    name: Python — unit tests + mock evals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m unittest discover -s tests
+      - name: Evals (mock mode — offline, no API key)
+        run: python evals/run_evals.py
+      - name: Validate NAT workflow config
+        run: |
+          pip install -e .
+          nat validate --config_file workflow.yml
