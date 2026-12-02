@@ -3,7 +3,7 @@ import io
 import json
 import unittest
 
-from nim_agent.llm import MockLLMClient, NIMClient
+from nim_agent.llm import CerebrasClient, MockLLMClient, NIMClient
 
 
 class _FakeResp:
@@ -106,6 +106,46 @@ class TestNIMClient(unittest.TestCase):
         client = NIMClient("k", urlopen=urlopen)
         with self.assertRaises(RuntimeError):
             client.complete("hi")
+
+
+class TestCerebrasClient(unittest.TestCase):
+    def test_from_env_without_key_returns_none(self):
+        self.assertIsNone(CerebrasClient.from_env(env={}))
+
+    def test_from_env_with_key_uses_cerebras_defaults(self):
+        client = CerebrasClient.from_env(env={"CEREBRAS_API_KEY": "test-key"})
+        self.assertIsNotNone(client)
+        self.assertEqual(client.base_url, "https://api.cerebras.ai/v1")
+        self.assertEqual(client.model, "gpt-oss-120b")
+
+    def test_from_env_env_overrides_win(self):
+        client = CerebrasClient.from_env(env={
+            "CEREBRAS_API_KEY": "k",
+            "CEREBRAS_BASE_URL": "https://example.invalid/v1",
+            "CEREBRAS_MODEL": "qwen-3.8-27b",
+        })
+        self.assertEqual(client.base_url, "https://example.invalid/v1")
+        self.assertEqual(client.model, "qwen-3.8-27b")
+
+    def test_requires_key(self):
+        with self.assertRaises(ValueError):
+            CerebrasClient(api_key="")
+
+    def test_complete_posts_chat_completions_and_parses(self):
+        seen = {}
+
+        def urlopen(req, timeout=None):
+            seen["url"] = req.full_url
+            seen["auth"] = req.headers.get("Authorization")
+            body = json.loads(req.data.decode())
+            seen["model"] = body["model"]
+            return _FakeResp({"choices": [{"message": {"content": "hello"}}]})
+
+        client = CerebrasClient("k", urlopen=urlopen)
+        self.assertEqual(client.complete("hi"), "hello")
+        self.assertTrue(seen["url"].endswith("/chat/completions"))
+        self.assertEqual(seen["auth"], "Bearer k")
+        self.assertEqual(seen["model"], "gpt-oss-120b")
 
 
 if __name__ == "__main__":

@@ -12,10 +12,18 @@ system=None) -> str`` — and the model behind it is chosen by provider:
   (``https://api.anthropic.com/v1/messages``, model
   ``claude-sonnet-4-20250514``, key from ``ANTHROPIC_API_KEY``).
 - ``meta`` (alias ``llama``) — Meta's Llama models through any
-  OpenAI-compatible host (default: NIM's endpoint with
-  ``meta/llama-3.1-70b-instruct``; override with ``LLAMA_BASE_URL`` /
+  OpenAI-compatible host (override with ``LLAMA_BASE_URL`` /
   ``LLAMA_MODEL``). Llama is open weights — there is no Meta-hosted
   API — so "meta" means "a Llama model served by a compatible host".
+  Note: NIM no longer serves any Meta model (all EOL as of Dec 2026),
+  so ``meta`` currently needs a host that still serves Llama, e.g.
+  GitHub Models (``https://models.github.ai/inference``, model
+  ``meta-llama/Llama-3.3-70B-Instruct``).
+- ``cerebras`` — Cerebras Inference API (``https://api.cerebras.ai/v1``,
+  model ``gpt-oss-120b``, key from ``CEREBRAS_API_KEY``). Verified
+  live Dec 2026 on a free key: the account's model list is
+  ``gpt-oss-120b`` and ``qwen-3.8-27b`` — no Llama, so Cerebras is
+  a working provider, not a Llama host.
 
 ``make_client(provider)`` builds the configured provider (NIM by
 default) or returns None when its key is missing, so callers can fall
@@ -40,6 +48,8 @@ ANTHROPIC_BASE_URL = "https://api.anthropic.com"
 ANTHROPIC_API_VERSION = "2023-06-01"
 ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-4-20250514"
 LLAMA_DEFAULT_MODEL = "meta/llama-3.1-70b-instruct"
+CEREBRAS_BASE_URL = "https://api.cerebras.ai/v1"
+CEREBRAS_DEFAULT_MODEL = "gpt-oss-120b"
 
 
 class LLMClient(Protocol):
@@ -154,10 +164,10 @@ class MetaClient(OpenAICompatibleClient):
 
     Llama is open weights, so there is no Meta-hosted API to call —
     the host is any OpenAI-compatible endpoint serving a Llama model.
-    Default is NIM's endpoint with the 70B instruct model; point
-    ``LLAMA_BASE_URL`` at another host to use a different one. Key
-    comes from ``LLAMA_API_KEY``, falling back to the NVIDIA key when
-    the host is NIM's endpoint.
+    NIM used to be that host, but every Meta model on NIM is EOL as
+    of Dec 2026, so point ``LLAMA_BASE_URL`` at a host that still
+    serves Llama (e.g. GitHub Models) and ``LLAMA_MODEL`` at its
+    Llama model id. Key comes from ``LLAMA_API_KEY``.
     """
 
     provider = "meta"
@@ -177,6 +187,35 @@ class MetaClient(OpenAICompatibleClient):
             key,
             base_url=env.get("LLAMA_BASE_URL") or env.get("LLM_BASE_URL") or NIM_BASE_URL,
             model=env.get("LLAMA_MODEL") or env.get("LLM_MODEL") or LLAMA_DEFAULT_MODEL,
+        )
+
+
+class CerebrasClient(OpenAICompatibleClient):
+    """Cerebras Inference API preset.
+
+    OpenAI-compatible endpoint (``https://api.cerebras.ai/v1``).
+    Default model is ``gpt-oss-120b`` — verified live Dec 2026, it
+    is the model this free key actually serves (the account's model
+    list is ``gpt-oss-120b`` + ``qwen-3.8-27b``; no Llama). Key comes
+    from ``CEREBRAS_API_KEY``.
+    """
+
+    provider = "cerebras"
+
+    def __init__(self, api_key, base_url=CEREBRAS_BASE_URL,
+                 model=CEREBRAS_DEFAULT_MODEL, timeout=30, urlopen=None):
+        super().__init__(api_key, base_url, model, timeout, urlopen)
+
+    @classmethod
+    def from_env(cls, env=None):
+        env = os.environ if env is None else env
+        key = env.get("CEREBRAS_API_KEY")
+        if not key:
+            return None
+        return cls(
+            key,
+            base_url=env.get("CEREBRAS_BASE_URL") or env.get("LLM_BASE_URL") or CEREBRAS_BASE_URL,
+            model=env.get("CEREBRAS_MODEL") or env.get("LLM_MODEL") or CEREBRAS_DEFAULT_MODEL,
         )
 
 
@@ -253,18 +292,21 @@ _PROVIDER_ALIASES = {
     "claude": "anthropic",
     "meta": "meta",
     "llama": "meta",
+    "cerebras": "cerebras",
 }
 _PROVIDER_CLASSES = {
     "nim": NIMClient,
     "openai": OpenAIClient,
     "anthropic": ClaudeClient,
     "meta": MetaClient,
+    "cerebras": CerebrasClient,
 }
 _PROVIDER_KEY_HINTS = {
     "nim": "NVIDIA_API_KEY (or NGC_API_KEY)",
     "openai": "OPENAI_API_KEY",
     "anthropic": "ANTHROPIC_API_KEY",
     "meta": "LLAMA_API_KEY (or NVIDIA_API_KEY)",
+    "cerebras": "CEREBRAS_API_KEY",
 }
 
 
@@ -272,16 +314,16 @@ def make_client(provider=None, env=None, model=None, base_url=None):
     """Build the configured provider client, or None if its key is missing.
 
     ``provider`` is one of ``nim`` (default), ``openai``, ``anthropic``
-    (alias ``claude``), ``meta`` (alias ``llama``); it defaults to the
-    ``LLM_PROVIDER`` env var, then ``nim``. Raises ValueError on an
-    unknown provider name.
+    (alias ``claude``), ``meta`` (alias ``llama``), ``cerebras``; it
+    defaults to the ``LLM_PROVIDER`` env var, then ``nim``. Raises
+    ValueError on an unknown provider name.
     """
     env = os.environ if env is None else env
     name = (provider or env.get("LLM_PROVIDER") or "nim").lower()
     if name not in _PROVIDER_ALIASES:
         raise ValueError(
             f"unknown LLM provider {provider!r} "
-            f"(want one of: nim, openai, anthropic, meta)")
+            f"(want one of: nim, openai, anthropic, meta, cerebras)")
     name = _PROVIDER_ALIASES[name]
     client = _PROVIDER_CLASSES[name].from_env(env)
     if client is None:

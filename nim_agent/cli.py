@@ -1,8 +1,8 @@
 """CLI: python -m nim_agent ask "question" [--provider nim] [--trace]
 
-Providers: nim (default), openai, anthropic (claude), meta (llama).
-Each needs its own API key; without one the command exits with a
-clear error instead of silently falling back to the mock.
+Providers: nim (default), openai, anthropic (claude), meta (llama),
+cerebras. Each needs its own API key; without one the command exits
+with a clear error instead of silently falling back to the mock.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from .agent import Agent
 from .llm import _PROVIDER_KEY_HINTS, MockLLMClient, make_client
 
 DEFAULT_DOCS = Path(__file__).resolve().parent.parent / "docs"
-PROVIDER_CHOICES = ["nim", "openai", "anthropic", "claude", "meta", "llama"]
+PROVIDER_CHOICES = ["nim", "openai", "anthropic", "claude", "meta", "llama", "cerebras"]
 
 
 def main(argv=None) -> int:

@@ -6,9 +6,10 @@ A small Python agent that answers questions over a local document set
 using RAG, with real tool use (calculator, document search, config
 lookup) and a groundedness eval harness. The model sits behind one
 small interface (`LLMClient.complete`), so the agent **works with
-NVIDIA NIM (the default), OpenAI, Claude (Anthropic), or Meta Llama** —
-switch providers with `--provider` or `LLM_PROVIDER`, no code changes.
-Built with the NeMo Agent Toolkit (`nvidia-nat`, CLI `nat`).
+NVIDIA NIM (the default), OpenAI, Claude (Anthropic), Cerebras, or
+Meta Llama** — switch providers with `--provider` or `LLM_PROVIDER`,
+no code changes. Built with the NeMo Agent Toolkit (`nvidia-nat`,
+CLI `nat`).
 
 ## Architecture
 
@@ -33,16 +34,22 @@ sees which model is behind it; `make_client(provider)` picks one.
 | `nim` (default) | `nvidia/nemotron-3.5-lightning-30b-a3b` | `https://integrate.api.nvidia.com/v1` (OpenAI-compatible) | `NVIDIA_API_KEY` (or `NGC_API_KEY`) |
 | `openai` | `gpt-4o-mini` | `https://api.openai.com/v1` | `OPENAI_API_KEY` |
 | `anthropic` (alias `claude`) | `claude-sonnet-4-20250514` | `https://api.anthropic.com/v1/messages` (Messages API) | `ANTHROPIC_API_KEY` |
+| `cerebras` | `gpt-oss-120b` | `https://api.cerebras.ai/v1` (OpenAI-compatible) | `CEREBRAS_API_KEY` |
 | `meta` (alias `llama`) | `meta/llama-3.1-70b-instruct` | NIM's endpoint by default (OpenAI-compatible) | `LLAMA_API_KEY` (or `NVIDIA_API_KEY`) |
 
 Notes:
 - **Meta = Llama, not a Meta-hosted API.** Llama is open weights, so
   there is no Meta API to call — `meta` runs a Llama model on any
   OpenAI-compatible host (NIM by default; point `LLAMA_BASE_URL` at
-  another host, `LLAMA_MODEL` at another Llama model).
+  another host, `LLAMA_MODEL` at another Llama model). As of Dec 2026
+  NIM serves no Meta model (all EOL), so `meta` needs a host that
+  still serves Llama — GitHub Models serves `Llama-3.3-70B-Instruct`
+  free (15 RPM / 150 per day). Cerebras is NOT a Llama host: a free
+  Cerebras key serves `gpt-oss-120b` + `qwen-3.8-27b` only, which is
+  why it is its own provider instead.
 - Override the model with `--model` / `LLM_MODEL` (or the
   per-provider `NIM_MODEL` / `OPENAI_MODEL` / `ANTHROPIC_MODEL` /
-  `LLAMA_MODEL`), the endpoint with `--base-url` / `LLM_BASE_URL`.
+  `LLAMA_MODEL` / `CEREBRAS_MODEL`), the endpoint with `--base-url` / `LLM_BASE_URL`.
 - `LLM_PROVIDER` selects the provider for `Agent.from_env()`; the CLI
   and eval runner take `--provider`.
 
@@ -93,6 +100,7 @@ python -m nim_agent ask "What is the NIM endpoint URL?" --provider anthropic --t
 # Evals (mock by default; --provider for live)
 python evals/run_evals.py
 python evals/run_evals.py --nim
+python evals/run_evals.py --provider cerebras   # needs CEREBRAS_API_KEY; pace it, free tier 429s on bursts
 python evals/run_evals.py --provider openai
 ```
 
@@ -108,9 +116,10 @@ python evals/run_evals.py --provider openai
 
 | Claim | Evidence |
 | ----- | -------- |
-| Unit tests pass | **54 tests, 0 failures** — `python -m unittest discover -s tests` (0.025 s). Covers retriever, tools, agent loop (mock), NAT registration, eval harness, and the provider layer (factory selection, each provider's request shape — URL, headers, model, body — and Claude's response parsing, all with an injected transport, no network). |
+| Unit tests pass | **59 tests, 0 failures** — `python -m unittest discover -s tests` (0.022 s). Covers retriever, tools, agent loop (mock), NAT registration, eval harness, and the provider layer (factory selection, each provider's request shape — URL, headers, model, body — and Claude's response parsing, all with an injected transport, no network). |
 | Evals pass in mock mode | **8/8 cases** — `python evals/run_evals.py` (latency p50 0.26 ms). Cases: NIM endpoint, NIM model, calculator (411), config rollout (50%), flag-propagation p50 (20.5 ms), SSE fan-out (50 subs, 0 misses), refusal on an unknown question, NAT install command. Each case checks expected facts present, forbidden strings absent, expected tool used, expected citations. |
 | Evals pass LIVE on NIM | **8/8 cases** — live run 2026-12-02 (latency p50 13.0 s; per-case table in the Live NIM run section below). 7 of 8 answers synthesized by the model (`source=nim`); the refusal case answers from the template by design (nothing retrieved, no tool answered — the refusal path). |
+| Evals pass LIVE on Cerebras | **7/8 cases** — live run 2026-12-02 (latency p50 686 ms; per-case table in the Live Cerebras run section below). 3 of 8 answers synthesized by the model (`source=cerebras`); the one failure is a tool-choice divergence, not a wrong answer. |
 | `nvidia-nat` 1.9.0 installs & imports | `pip install nvidia-nat` succeeded in the sandbox venv; `nat --help` and `nat.builder` / `nat.data_models` import cleanly. |
 | Tools registered with NAT | `GlobalTypeRegistry.get().get_function(...)` resolves all three config types (test in `tests/test_nat_tools.py`). |
 | NIM config builds from env | `nim_llm_config_from_env()` returns a `NIMModelConfig` (type `nim`, model `nvidia/nemotron-3.5-lightning-30b-a3b`, base `https://integrate.api.nvidia.com/v1`) with a key, `None` without one. The HTTP client is exercised with an injected transport in tests (no network). |
@@ -174,6 +183,61 @@ Two things the live run caught that the mock never could:
   has 7 of 8 answers synthesized by the model. Latency went up with
   it (p50 7.1 s → 13.0 s) — the honest trade.
 
+## Live Cerebras run (2026-12-02) — real output, not mock
+
+Cerebras is the second live provider, added because the free Llama
+hosts kept disappearing: NIM retired every Meta model, Groq moved
+Llama to enterprise-only, and a free Cerebras key serves only
+`gpt-oss-120b` + `qwen-3.8-27b`. The default model is `gpt-oss-120b`
+(the model the key actually serves). The key was used transiently for
+this run and is not stored in the repo; set `CEREBRAS_API_KEY` (or
+store it in the `custom.cerebras` vault connector) to use the provider.
+
+One live question, verbatim:
+
+```
+Q: What is the NIM endpoint URL?
+A: The NIM endpoint URL is `https://integrate.api.nvidia.com/v1`【nim.md】
+Sources: config.md, nat.md, nim.md
+[source: cerebras | latency: 950.16 ms]
+```
+
+Live evals (same 8 cases, paced — see the rate-limit note below):
+
+| Case | Result | Latency | Source |
+| ---- | ------ | ------- | ------ |
+| nim-endpoint | FAIL | 1113 ms | cerebras |
+| nim-model | PASS | 686 ms | cerebras |
+| calculator | PASS | 1023 ms | cerebras |
+| config-rollout | PASS | 615 ms | template |
+| flag-p50 | PASS | 1037 ms | template |
+| sse-fanout | PASS | 680 ms | template |
+| refusal-unknown | PASS | 438 ms | template (refusal path, by design) |
+| nat-install | PASS | 606 ms | cerebras |
+
+**7/8 passed (mode=cerebras, latency p50 686 ms).**
+
+Two honest notes on that result:
+
+- **The one failure is a tool choice, not a wrong answer.** On
+  nim-endpoint the model answered correctly from the retrieved
+  passages (`source=cerebras`, endpoint URL present) but skipped the
+  `search_docs` tool the case expects — the passages already
+  answered the question, so it planned `{"tool": null}`. The mock
+  routes that question to `search_docs`; the live model does not.
+  The eval expectation was left as-is rather than weakened to fit
+  one model's routing.
+- **The free tier rate-limits mid-run.** The first unpaced run hit
+  HTTP 429 ("Requests per minute limit exceeded") after a handful of
+  calls and every case fell back to the template (still 8/8, but
+  proving nothing live). The run above was paced (65 s settle, 8 s
+  between cases) and still lost the last four syntheses to the
+  limit — the agent falls back to the template instead of failing,
+  which is the design, but a live Cerebras eval run needs pacing and
+  still may not stay fully live. Cerebras is the fastest provider
+  here (p50 686 ms vs NIM's 13.0 s) and the least reliable under
+  burst load.
+
 ## What needs a real key / GPU (not verified here)
 
 - **Live OpenAI / Claude / Meta calls**: `--provider
@@ -182,9 +246,13 @@ Two things the live run caught that the mock never could:
   here and none was invented; those live paths are implemented but
   **untested live** — what the tests prove is that each client builds
   the correct request and parses its provider's response format
-  (injected transport, no network). **Live NIM is verified** (see the
-  section above); its key is held by the `custom.nvidia-nim`
-  connector, not in this repo.
+  (injected transport, no network). **Live NIM and live Cerebras are
+  verified** (see the sections above). The Cerebras key used for the
+  live run was transient and is not stored in this repo; set
+  `CEREBRAS_API_KEY` or store it in the `custom.cerebras` vault
+  connector to use `--provider cerebras` again. `meta` additionally
+  needs a host that still serves Llama (NIM no longer does — see the
+  Providers notes).
 - **`nat run --config_file workflow.yml`**: untested — the config
   declares components only (no workflow/agent section), so an
   end-to-end run would need an agent workflow (e.g. a ReAct provider
@@ -205,7 +273,7 @@ nim_agent/
   cli.py         python -m nim_agent ask "..." [--provider nim|openai|anthropic|meta] [--trace]
 docs/            6 short docs (NIM, NAT, feature flags, SSE, evals, config)
 evals/           cases.json (8 cases) + run_evals.py
-tests/           54 unit tests (unittest, stdlib)
+tests/           59 unit tests (unittest, stdlib)
 workflow.yml     NAT config (validated: `nat validate` passes, see above)
 pyproject.toml   packaging + NAT plugin entry point (`nat.components`)
 ```
