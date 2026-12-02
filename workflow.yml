@@ -1,20 +1,24 @@
 # NeMo Agent Toolkit workflow config for this agent.
 #
-# STATUS (2026-12-02, sandbox): NOT validated — `nat validate` fails.
-# What the validator said:
-# - The `llms` section below (type `nim`, model
-#   meta/llama-3.1-8b-instruct) was ACCEPTED by the validator.
-# - The `functions` section fails: `nat validate` only resolves
-#   function types from installed NAT plugins, and this package is
-#   not installed as one, so `nim_agent/...` tags are unknown to it.
-#   Installing the package (`pip install -e .` with the NAT entry
-#   points) plus a ReAct agent provider (e.g. `nvidia-nat[langchain]`,
-#   which the core package does not ship) is required before
-#   `nat run --config_file workflow.yml` can work.
-# The verified paths in this repo are the Python API
-# (nim_agent.nat_tools — functions registered in NAT's global type
-# registry, covered by tests/test_nat_tools.py) and
-# `python -m nim_agent ask ...` (see README).
+# STATUS (2026-12-02, sandbox): VALIDATED — `nat validate` passes:
+#   pip install -e .   # registers this package as a NAT plugin
+#                      # (nat.components entry point in pyproject.toml)
+#   nat validate --config_file workflow.yml
+#   -> "Configuration file is valid!"
+#      (3 functions, 1 LLM — see README for the full summary)
+# The validator resolves the custom `nim_agent/...` function types
+# only when the package is installed, because NAT discovers
+# components from installed packages via entry points.
+# One harmless warning remains at validate time: NAT's own bundled
+# `nat.tool` plugin fails to import in this venv (its nvidia_rag
+# module needs langchain_core, which is not installed). It does not
+# block validation.
+# `nat run` is still untested: this config declares components only
+# (no workflow/agent section), so running it end-to-end would need
+# an agent workflow plus a live key. The verified paths in this repo
+# are the Python API (nim_agent.nat_tools — functions registered in
+# NAT's global type registry, covered by tests/test_nat_tools.py)
+# and `python -m nim_agent ask ...` (see README).
 
 llms:
   nim_llm:

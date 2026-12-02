@@ -1,0 +1,27 @@
+# Packaging for this repo. The package itself is dependency-light
+# (stdlib only, plus nvidia-nat for the NAT integration) — the only
+# reason it is packaged at all is the NeMo Agent Toolkit plugin
+# entry point below: NAT discovers function/LLM components from
+# installed packages via the `nat.components` entry point group, and
+# `nat validate` / `nat run` only resolve the `nim_agent/...` function
+# types in workflow.yml when this package is installed (editable
+# install is enough):
+#
+#   pip install -e .          # registers the nat.components entry point
+#   nat validate --config_file workflow.yml
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nim-agent-toolkit"
+version = "0.1.0"
+description = "Small RAG agent with tool use, RAG, and evals on NVIDIA NIM + NeMo Agent Toolkit"
+requires-python = ">=3.12"
+dependencies = ["nvidia-nat>=1.9"]
+
+[project.entry-points."nat.components"]
+nim_agent = "nim_agent.nat_tools"
+
+[tool.setuptools.packages.find]
+include = ["nim_agent*"]

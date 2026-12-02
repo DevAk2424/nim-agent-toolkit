@@ -1,5 +1,7 @@
 # NIM Agent Toolkit — a small RAG agent (provider-agnostic LLM)
 
+[![CI](https://github.com/DevAk2424/nim-agent-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/DevAk2424/nim-agent-toolkit/actions/workflows/ci.yml)
+
 A small Python agent that answers questions over a local document set
 using RAG, with real tool use (calculator, document search, config
 lookup) and a groundedness eval harness. The model sits behind one
@@ -58,11 +60,15 @@ Notes:
   (name `"nim"`, `nat.llm.nim_llm`), built from env vars by
   `nim_llm_config_from_env()` — verified by tests, no key invented.
 - `workflow.yml` wires the same NIM model + tools for `nat run`.
-  Status: **not validated** — `nat validate` accepts the `llms` (nim)
-  section but cannot resolve the custom function types until this
-  package is installed as a NAT plugin, and the core package ships no
-  ReAct agent workflow provider (that comes with a framework plugin
-  such as `nvidia-nat[langchain]`). The file says so at the top.
+  Status: **validated** — `nat validate --config_file workflow.yml`
+  passes ("Configuration file is valid!", 3 functions, 1 LLM), but
+  only after the package is installed as a NAT plugin, because NAT
+  discovers components from installed packages via entry points:
+  `pip install -e .` registers it (see `pyproject.toml`, group
+  `nat.components`). No ReAct agent provider was needed for
+  validation — this config declares components only, no
+  workflow/agent section, so `nat run` end-to-end is still untested
+  (it would need an agent workflow plus a live key).
 
 ## Run it
 
@@ -107,7 +113,7 @@ python evals/run_evals.py --provider openai
 | `nvidia-nat` 1.9.0 installs & imports | `pip install nvidia-nat` succeeded in the sandbox venv; `nat --help` and `nat.builder` / `nat.data_models` import cleanly. |
 | Tools registered with NAT | `GlobalTypeRegistry.get().get_function(...)` resolves all three config types (test in `tests/test_nat_tools.py`). |
 | NIM config builds from env | `nim_llm_config_from_env()` returns a `NIMModelConfig` (type `nim`, model `meta/llama-3.1-8b-instruct`, base `https://integrate.api.nvidia.com/v1`) with a key, `None` without one. The HTTP client is exercised with an injected transport in tests (no network). |
-| `workflow.yml` `llms` section | Accepted by `nat validate`. The `functions` section is not (see above). |
+| `workflow.yml` validates | **`nat validate --config_file workflow.yml` passes** (after `pip install -e .` registers the `nat.components` entry point) — "Configuration file is valid!", 3 functions, 1 LLM. One harmless warning at validate time: NAT's own bundled `nat.tool` plugin fails to import (needs `langchain_core`, not installed); it does not block validation. |
 
 ## What needs a real key / GPU (not verified here)
 
@@ -118,8 +124,11 @@ python evals/run_evals.py --provider openai
   **untested live** — what the tests prove is that each client builds
   the correct request and parses its provider's response format
   (injected transport, no network).
-- **`nat run --config_file workflow.yml`**: needs the package
-  installed as a NAT plugin plus a ReAct agent provider plugin.
+- **`nat run --config_file workflow.yml`**: untested — the config
+  declares components only (no workflow/agent section), so an
+  end-to-end run would need an agent workflow (e.g. a ReAct provider
+  from a framework plugin such as `nvidia-nat[langchain]`) plus a
+  live key. Validation of the config itself passes (see above).
 - No GPU is needed anywhere in this project: the toolkit runs
   CPU-only, the mock runs offline, and NIM is a hosted API.
 
@@ -136,5 +145,6 @@ nim_agent/
 docs/            6 short docs (NIM, NAT, feature flags, SSE, evals, config)
 evals/           cases.json (8 cases) + run_evals.py
 tests/           54 unit tests (unittest, stdlib)
-workflow.yml     NAT config (see status note at its top)
+workflow.yml     NAT config (validated: `nat validate` passes, see above)
+pyproject.toml   packaging + NAT plugin entry point (`nat.components`)
 ```
