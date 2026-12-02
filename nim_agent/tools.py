@@ -77,7 +77,7 @@ CONFIG = {
     "default_rollout_percentage": "50%",
     "proposed_rollout_percentage": "75%",
     "max_sse_subscribers": "50",
-    "default_nim_model": "meta/llama-3.1-8b-instruct",
+    "default_nim_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
     "default_temperature": "0.2",
     "retrieval_top_k": "3",
 }

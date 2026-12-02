@@ -68,7 +68,7 @@ class TestNIMClient(unittest.TestCase):
         client = NIMClient.from_env(env={"NVIDIA_API_KEY": "test-key"})
         self.assertIsNotNone(client)
         self.assertEqual(client.base_url, "https://integrate.api.nvidia.com/v1")
-        self.assertEqual(client.model, "meta/llama-3.1-8b-instruct")
+        self.assertEqual(client.model, "nvidia/nemotron-3.5-lightning-30b-a3b")
 
     def test_from_env_env_overrides_win(self):
         client = NIMClient.from_env(env={
@@ -97,7 +97,7 @@ class TestNIMClient(unittest.TestCase):
         self.assertEqual(client.complete("hi"), "hello")
         self.assertTrue(seen["url"].endswith("/chat/completions"))
         self.assertEqual(seen["auth"], "Bearer k")
-        self.assertEqual(seen["model"], "meta/llama-3.1-8b-instruct")
+        self.assertEqual(seen["model"], "nvidia/nemotron-3.5-lightning-30b-a3b")
 
     def test_complete_raises_on_http_error(self):
         def urlopen(req, timeout=None):

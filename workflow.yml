@@ -23,7 +23,7 @@
 llms:
   nim_llm:
     _type: nim
-    model_name: meta/llama-3.1-8b-instruct
+    model_name: nvidia/nemotron-3.5-lightning-30b-a3b
     base_url: https://integrate.api.nvidia.com/v1
     # api_key is read from NVIDIA_API_KEY at runtime; never put a key here.
 

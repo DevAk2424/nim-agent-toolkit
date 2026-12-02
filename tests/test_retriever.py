@@ -21,7 +21,7 @@ class TestRetriever(unittest.TestCase):
     def test_model_query_finds_model_name(self):
         hits = self.r.search("Which model does the NIM preset use?", k=3)
         self.assertTrue(hits)
-        self.assertIn("llama-3.1-8b-instruct", " ".join(h.text for h in hits))
+        self.assertIn("nemotron-3.5-lightning-30b-a3b", " ".join(h.text for h in hits))
 
     def test_unrelated_query_returns_nothing(self):
         hits = self.r.search("What is the capital of France?", k=3)

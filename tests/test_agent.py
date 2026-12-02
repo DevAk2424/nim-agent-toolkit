@@ -21,7 +21,7 @@ class TestAgentMock(unittest.TestCase):
 
     def test_model_answer(self):
         ans = self.agent.ask("Which model does the NIM preset use?")
-        self.assertIn("meta/llama-3.1-8b-instruct", ans.text)
+        self.assertIn("nvidia/nemotron-3.5-lightning-30b-a3b", ans.text)
 
     def test_calculator_tool_used(self):
         ans = self.agent.ask("What is 17 * 24 + 3?")

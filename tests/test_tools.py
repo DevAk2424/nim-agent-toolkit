@@ -28,7 +28,7 @@ class TestLookupConfig(unittest.TestCase):
     def test_known_keys(self):
         self.assertEqual(lookup_config("default_rollout_percentage"), "50%")
         self.assertEqual(lookup_config("default rollout"), "50%")
-        self.assertEqual(lookup_config("default_nim_model"), "meta/llama-3.1-8b-instruct")
+        self.assertEqual(lookup_config("default_nim_model"), "nvidia/nemotron-3.5-lightning-30b-a3b")
 
     def test_unknown_key_raises(self):
         with self.assertRaises(KeyError):

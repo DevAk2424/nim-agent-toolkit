@@ -34,7 +34,7 @@ class TestNimLlmConfig(unittest.TestCase):
         cfg = nim_llm_config_from_env(env={"NVIDIA_API_KEY": "test-key"})
         self.assertIsNotNone(cfg)
         self.assertEqual(cfg.type, "nim")
-        self.assertEqual(cfg.model_name, "meta/llama-3.1-8b-instruct")
+        self.assertEqual(cfg.model_name, "nvidia/nemotron-3.5-lightning-30b-a3b")
         self.assertEqual(cfg.base_url, "https://integrate.api.nvidia.com/v1")
 
     def test_env_overrides(self):

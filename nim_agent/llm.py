@@ -5,7 +5,7 @@ system=None) -> str`` — and the model behind it is chosen by provider:
 
 - ``nim`` (default) — NVIDIA NIM, OpenAI-compatible endpoint
   (``https://integrate.api.nvidia.com/v1``, model
-  ``meta/llama-3.1-8b-instruct``, key from ``NVIDIA_API_KEY``).
+  ``nvidia/nemotron-3.5-lightning-30b-a3b``, key from ``NVIDIA_API_KEY``).
 - ``openai`` — OpenAI chat completions (``https://api.openai.com/v1``,
   model ``gpt-4o-mini``, key from ``OPENAI_API_KEY``).
 - ``anthropic`` (alias ``claude``) — Anthropic Messages API
@@ -33,7 +33,7 @@ import urllib.request
 from typing import Protocol
 
 NIM_BASE_URL = "https://integrate.api.nvidia.com/v1"
-NIM_DEFAULT_MODEL = "meta/llama-3.1-8b-instruct"
+NIM_DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
 ANTHROPIC_BASE_URL = "https://api.anthropic.com"
@@ -73,7 +73,11 @@ class OpenAICompatibleClient:
             "model": self.model,
             "messages": messages,
             "temperature": 0.2,
-            "max_tokens": 500,
+            # 1500, not 500: reasoning models (e.g. Nemotron) spend most of
+            # the budget on reasoning tokens (400+ on a short prompt) and
+            # 500 truncates the answer to nothing, forcing the template
+            # fallback. This is a ceiling, not a target.
+            "max_tokens": 1500,
         }
         req = urllib.request.Request(
             self.base_url + "/chat/completions",
