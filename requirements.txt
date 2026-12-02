@@ -1,0 +1,5 @@
+# Runtime dependency: the real NeMo Agent Toolkit (nvidia-nat).
+# Installed and imported in this sandbox (nvidia-nat 1.9.0, Python 3.12).
+# No GPU is needed for the toolkit itself; only the live NIM path needs
+# a key + network (see README).
+nvidia-nat>=1.9

@@ -1,0 +1,32 @@
+# NeMo Agent Toolkit workflow config for this agent.
+#
+# STATUS (2026-12-02, sandbox): NOT validated — `nat validate` fails.
+# What the validator said:
+# - The `llms` section below (type `nim`, model
+#   meta/llama-3.1-8b-instruct) was ACCEPTED by the validator.
+# - The `functions` section fails: `nat validate` only resolves
+#   function types from installed NAT plugins, and this package is
+#   not installed as one, so `nim_agent/...` tags are unknown to it.
+#   Installing the package (`pip install -e .` with the NAT entry
+#   points) plus a ReAct agent provider (e.g. `nvidia-nat[langchain]`,
+#   which the core package does not ship) is required before
+#   `nat run --config_file workflow.yml` can work.
+# The verified paths in this repo are the Python API
+# (nim_agent.nat_tools — functions registered in NAT's global type
+# registry, covered by tests/test_nat_tools.py) and
+# `python -m nim_agent ask ...` (see README).
+
+llms:
+  nim_llm:
+    _type: nim
+    model_name: meta/llama-3.1-8b-instruct
+    base_url: https://integrate.api.nvidia.com/v1
+    # api_key is read from NVIDIA_API_KEY at runtime; never put a key here.
+
+functions:
+  calculator:
+    _type: nim_agent/nim_agent_calculator
+  search_docs:
+    _type: nim_agent/nim_agent_search_docs
+  lookup_config:
+    _type: nim_agent/nim_agent_lookup_config
