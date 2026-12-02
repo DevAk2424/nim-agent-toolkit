@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="440" viewBox="0 0 860 440" role="img" font-family="Helvetica, Arial, sans-serif">
+  <title>Provider layer — planner and synthesizer call one LLMClient interface; NIM, OpenAI, Anthropic, Meta, and mock clients behind it</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7c8d"/>
+    </marker>
+  </defs>
+
+  <style>
+    .box { fill: #f4f6f8; stroke: #6b7c8d; stroke-width: 1.5; }
+    .iface { fill: #eaf1f7; stroke: #3b6ea5; stroke-width: 1.5; }
+    .accent { fill: #eaf1f7; stroke: #3b6ea5; stroke-width: 1.5; }
+    .edge { fill: none; stroke: #6b7c8d; stroke-width: 1.5; }
+    .title { font-size: 15px; font-weight: bold; fill: #2d3748; }
+    .box-title { font-size: 13px; font-weight: bold; fill: #2d3748; }
+    .box-sub { font-size: 11px; fill: #5a6b7a; }
+    .box-sub-sm { font-size: 10px; fill: #5a6b7a; }
+    .foot { font-size: 11px; fill: #5a6b7a; }
+  </style>
+
+  <text class="title" x="40" y="30">Provider layer — one interface, NIM by default</text>
+
+  <!-- Callers -->
+  <rect class="box" x="120" y="56" width="220" height="56" rx="2"/>
+  <text class="box-title" x="230" y="80" text-anchor="middle">Planner</text>
+  <text class="box-sub" x="230" y="98" text-anchor="middle">asks for a tool plan</text>
+
+  <rect class="box" x="520" y="56" width="220" height="56" rx="2"/>
+  <text class="box-title" x="630" y="80" text-anchor="middle">Synthesizer</text>
+  <text class="box-sub" x="630" y="98" text-anchor="middle">asks for an answer</text>
+
+  <!-- Interface bar -->
+  <rect class="iface" x="60" y="170" width="740" height="52" rx="2"/>
+  <text class="box-title" x="430" y="192" text-anchor="middle">LLMClient interface</text>
+  <text class="box-sub" x="430" y="209" text-anchor="middle">complete(prompt, system=None) -&gt; str · make_client(provider) picks one</text>
+
+  <!-- Providers -->
+  <rect class="accent" x="15" y="300" width="150" height="88" rx="2"/>
+  <text class="box-title" x="90" y="324" text-anchor="middle">NIM · default</text>
+  <text class="box-sub-sm" x="90" y="342" text-anchor="middle">llama-3.1-8b-instruct</text>
+  <text class="box-sub-sm" x="90" y="358" text-anchor="middle">NVIDIA_API_KEY</text>
+  <text class="box-sub-sm" x="90" y="374" text-anchor="middle">OpenAI-compatible API</text>
+
+  <rect class="box" x="185" y="300" width="150" height="88" rx="2"/>
+  <text class="box-title" x="260" y="324" text-anchor="middle">OpenAI</text>
+  <text class="box-sub-sm" x="260" y="342" text-anchor="middle">gpt-4o-mini</text>
+  <text class="box-sub-sm" x="260" y="358" text-anchor="middle">OPENAI_API_KEY</text>
+  <text class="box-sub-sm" x="260" y="374" text-anchor="middle">chat completions API</text>
+
+  <rect class="box" x="355" y="300" width="150" height="88" rx="2"/>
+  <text class="box-title" x="430" y="324" text-anchor="middle">Anthropic (Claude)</text>
+  <text class="box-sub-sm" x="430" y="342" text-anchor="middle">claude-sonnet-4-20250514</text>
+  <text class="box-sub-sm" x="430" y="358" text-anchor="middle">ANTHROPIC_API_KEY</text>
+  <text class="box-sub-sm" x="430" y="374" text-anchor="middle">Messages API</text>
+
+  <rect class="box" x="525" y="300" width="150" height="88" rx="2"/>
+  <text class="box-title" x="600" y="324" text-anchor="middle">Meta (Llama)</text>
+  <text class="box-sub-sm" x="600" y="342" text-anchor="middle">llama-3.1-70b-instruct</text>
+  <text class="box-sub-sm" x="600" y="358" text-anchor="middle">LLAMA_API_KEY</text>
+  <text class="box-sub-sm" x="600" y="374" text-anchor="middle">OpenAI-compatible host</text>
+
+  <rect class="box" x="695" y="300" width="150" height="88" rx="2"/>
+  <text class="box-title" x="770" y="324" text-anchor="middle">Mock (offline)</text>
+  <text class="box-sub-sm" x="770" y="342" text-anchor="middle">rule-based</text>
+  <text class="box-sub-sm" x="770" y="358" text-anchor="middle">no key needed</text>
+  <text class="box-sub-sm" x="770" y="374" text-anchor="middle">deterministic · tests</text>
+
+  <!-- Edges -->
+  <path class="edge" d="M230,112 V170" marker-end="url(#arrow)"/>
+  <path class="edge" d="M630,112 V170" marker-end="url(#arrow)"/>
+  <path class="edge" d="M90,222 V300" marker-end="url(#arrow)"/>
+  <path class="edge" d="M260,222 V300" marker-end="url(#arrow)"/>
+  <path class="edge" d="M430,222 V300" marker-end="url(#arrow)"/>
+  <path class="edge" d="M600,222 V300" marker-end="url(#arrow)"/>
+  <path class="edge" d="M770,222 V300" marker-end="url(#arrow)"/>
+
+  <text class="foot" x="40" y="420">Switch with --provider nim | openai | anthropic | meta or LLM_PROVIDER. Live calls need that provider's key; only the mock runs offline.</text>
+</svg>

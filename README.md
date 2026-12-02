@@ -10,23 +10,9 @@ Built with the NeMo Agent Toolkit (`nvidia-nat`, CLI `nat`).
 
 ## Architecture
 
-```
-question
-  │
-  ▼
-Retriever (TF-IDF / cosine, stdlib, docs/*.md)
-  │  top-3 passages
-  ▼
-Planner ──► tool call (at most one per question)
-  │         calculator | search_docs | lookup_config
-  │         (LLM-chosen in NIM mode, rule-based in mock mode,
-  │          rule-based fallback if the LLM plan is unparseable)
-  ▼
-Synthesizer (LLM in NIM mode, deterministic template in mock mode)
-  │
-  ▼
-Answer { text, source: mock | nim | openai | anthropic | meta | template, citations, tool_calls, latency_ms }
-```
+![Agent loop](docs/architecture/agent.svg)
+
+![Provider layer](docs/architecture/providers.svg)
 
 Every answer carries its `source` so mock/template output can never
 pass as LLM output, and citations are computed by the agent from the
