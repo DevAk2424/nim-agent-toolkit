@@ -285,17 +285,16 @@ Two honest notes on that result:
   **untested live** — what the tests prove is that each client builds
   the correct request and parses its provider's response format
   (injected transport, no network). **Live NIM and live Cerebras are
-  verified** (see the sections above). The Cerebras key used for the
-  live run was transient and is not stored in this repo; set
-  `CEREBRAS_API_KEY` or store it in the `custom.cerebras` vault
-  connector to use `--provider cerebras` again. `meta` additionally
+  verified** (see the sections above). The Cerebras key is now stored
+  in the `custom.cerebras` vault connector (never in this repo); set
+  `CEREBRAS_API_KEY` to use `--provider cerebras` locally instead.
+  `meta` additionally
   needs a host that still serves Llama (NIM no longer does — see the
   Providers notes).
-- **`nat run --config_file workflow.yml`**: untested — the config
-  declares components only (no workflow/agent section), so an
-  end-to-end run would need an agent workflow (e.g. a ReAct provider
-  from a framework plugin such as `nvidia-nat[langchain]`) plus a
-  live key. Validation of the config itself passes (see above).
+- **`nat run --config_file workflow.yml`**: verified live 2026-12-02
+  (see the "nat run" section above) — the workflow is the repo's own
+  agent loop registered as a NAT function (`nim_agent_workflow`); it
+  needs a live NVIDIA key and fails loudly without one.
 - No GPU is needed anywhere in this project: the toolkit runs
   CPU-only, the mock runs offline, and NIM is a hosted API.
 
