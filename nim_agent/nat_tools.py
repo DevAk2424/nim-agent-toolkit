@@ -27,6 +27,7 @@ from nat.data_models.function import FunctionBaseConfig
 from nat.llm.nim_llm import NIMModelConfig
 
 from .llm import NIM_BASE_URL, NIM_DEFAULT_MODEL
+from .nat_workflow import NimAgentWorkflowConfig  # noqa: F401  (registers the workflow function)
 from .retriever import Retriever
 from .tools import calculator, lookup_config, search_docs
 
@@ -110,3 +111,6 @@ def nim_llm_config_from_env(env=None) -> NIMModelConfig | None:
 
 #: The function config types this package registers with NAT.
 NIM_AGENT_FUNCTIONS = (CalculatorToolConfig, DocSearchToolConfig, ConfigLookupToolConfig)
+
+#: The workflow config type this package registers with NAT.
+NIM_AGENT_WORKFLOW = (NimAgentWorkflowConfig,)

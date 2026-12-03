@@ -67,15 +67,20 @@ Notes:
   (name `"nim"`, `nat.llm.nim_llm`), built from env vars by
   `nim_llm_config_from_env()` — verified by tests, no key invented.
 - `workflow.yml` wires the same NIM model + tools for `nat run`.
-  Status: **validated** — `nat validate --config_file workflow.yml`
-  passes ("Configuration file is valid!", 3 functions, 1 LLM), but
-  only after the package is installed as a NAT plugin, because NAT
-  discovers components from installed packages via entry points:
-  `pip install -e .` registers it (see `pyproject.toml`, group
-  `nat.components`). No ReAct agent provider was needed for
-  validation — this config declares components only, no
-  workflow/agent section, so `nat run` end-to-end is still untested
-  (it would need an agent workflow plus a live key).
+  Status: **validated and run live** — `nat validate --config_file
+  workflow.yml` passes ("Configuration file is valid!", workflow type
+  `nim_agent_workflow`, 3 functions, 1 LLM), and `nat run
+  --config_file workflow.yml --input "What is the NIM endpoint URL?"`
+  answers end-to-end (see the "nat run" section below). There is no
+  built-in `react_agent` type in NAT 1.9.0 as installed — the template's
+  `react_agent` tag does not validate — so the workflow is the repo's
+  own agent loop registered as a NAT function
+  (`nim_agent/nat_workflow.py`, type `nim_agent/nim_agent_workflow`),
+  the same pattern as the tools. It needs a live key; without one it
+  fails loudly instead of silently running in mock mode. The package
+  must be installed as a NAT plugin first (`pip install -e .`), because
+  NAT discovers components from installed packages via entry points
+  (`pyproject.toml`, group `nat.components`).
 
 ## Run it
 
@@ -116,7 +121,7 @@ python evals/run_evals.py --provider openai
 
 | Claim | Evidence |
 | ----- | -------- |
-| Unit tests pass | **59 tests, 0 failures** — `python -m unittest discover -s tests` (0.022 s). Covers retriever, tools, agent loop (mock), NAT registration, eval harness, and the provider layer (factory selection, each provider's request shape — URL, headers, model, body — and Claude's response parsing, all with an injected transport, no network). |
+| Unit tests pass | **68 tests, 0 failures** — `python -m unittest discover -s tests` (0.03 s). Covers retriever, tools, agent loop (mock), NAT registration, eval harness, and the provider layer (factory selection, each provider's request shape — URL, headers, model, body — and Claude's response parsing, all with an injected transport, no network). |
 | Evals pass in mock mode | **8/8 cases** — `python evals/run_evals.py` (latency p50 0.26 ms). Cases: NIM endpoint, NIM model, calculator (411), config rollout (50%), flag-propagation p50 (20.5 ms), SSE fan-out (50 subs, 0 misses), refusal on an unknown question, NAT install command. Each case checks expected facts present, forbidden strings absent, expected tool used, expected citations. |
 | Evals pass LIVE on NIM | **8/8 cases** — live run 2026-12-02 (latency p50 13.0 s; per-case table in the Live NIM run section below). 7 of 8 answers synthesized by the model (`source=nim`); the refusal case answers from the template by design (nothing retrieved, no tool answered — the refusal path). |
 | Evals pass LIVE on Cerebras | **7/8 cases** — live run 2026-12-02 (latency p50 686 ms; per-case table in the Live Cerebras run section below). 3 of 8 answers synthesized by the model (`source=cerebras`); the one failure is a tool-choice divergence, not a wrong answer. |
@@ -124,6 +129,7 @@ python evals/run_evals.py --provider openai
 | Tools registered with NAT | `GlobalTypeRegistry.get().get_function(...)` resolves all three config types (test in `tests/test_nat_tools.py`). |
 | NIM config builds from env | `nim_llm_config_from_env()` returns a `NIMModelConfig` (type `nim`, model `nvidia/nemotron-3.5-lightning-30b-a3b`, base `https://integrate.api.nvidia.com/v1`) with a key, `None` without one. The HTTP client is exercised with an injected transport in tests (no network). |
 | `workflow.yml` validates | **`nat validate --config_file workflow.yml` passes** (after `pip install -e .` registers the `nat.components` entry point) — "Configuration file is valid!", 3 functions, 1 LLM. One harmless warning at validate time: NAT's own bundled `nat.tool` plugin fails to import (needs `langchain_core`, not installed); it does not block validation. |
+| `nat run` works live | **`nat run --config_file workflow.yml --input "What is the NIM endpoint URL?"` answers end-to-end** — live run 2026-12-02, ~19 s, verbatim output in the "nat run" section below. Workflow type `nim_agent_workflow`, 3 functions, 1 LLM. |
 
 ## Live NIM run (2026-12-02) — real output, not mock
 
@@ -182,6 +188,38 @@ Two things the live run caught that the mock never could:
   now caps at 1500 tokens (a ceiling, not a target); the re-run above
   has 7 of 8 answers synthesized by the model. Latency went up with
   it (p50 7.1 s → 13.0 s) — the honest trade.
+
+## nat run (2026-12-02) — live end-to-end
+
+`nat run` needs a workflow section, and NAT 1.9.0 ships no built-in
+ReAct agent type — the `react_agent` tag in NAT's own workflow
+template does not validate against this install. So the workflow is
+the repo's own agent loop registered as a NAT function
+(`nim_agent/nat_workflow.py`, type `nim_agent/nim_agent_workflow`):
+the LLM comes from the config's `llm_name` reference, the key from the
+resolved config or the environment, and the answer returns as plain
+text. Without a key it fails loudly instead of silently running in
+mock mode.
+
+```bash
+pip install -e .   # registers the package as a NAT plugin
+NVIDIA_API_KEY=<key> nat run --config_file workflow.yml \
+    --input "What is the NIM endpoint URL?"
+```
+
+Verbatim output (live run 2026-12-02, ~19 s):
+
+```
+Workflow Result:
+The NIM endpoint URL is `https://integrate.api.nvidia.com/v1`, as specified in the NVIDIA NIM passage [nim.md].
+Sources: config.md, nat.md, nim.md
+[source: nim | latency: 19068.66 ms]
+  tool: {'tool': 'search_docs', 'args': {'query': 'What is the NIM endpoint URL?'}, 'result': ['nim.md', 'nat.md', 'config.md']}
+```
+
+The same question through `python -m nim_agent ask` gives the same
+answer; `nat run` proves the NAT config itself is runnable, not just
+valid.
 
 ## Live Cerebras run (2026-12-02) — real output, not mock
 

@@ -1,11 +1,13 @@
 # NeMo Agent Toolkit workflow config for this agent.
 #
-# STATUS (2026-12-02, sandbox): VALIDATED — `nat validate` passes:
+# STATUS (2026-12-02, sandbox): VALIDATED + RUN LIVE — `nat validate`
+# passes and `nat run` answers a real question end-to-end (see README,
+# "nat run" section). Run it:
 #   pip install -e .   # registers this package as a NAT plugin
 #                      # (nat.components entry point in pyproject.toml)
 #   nat validate --config_file workflow.yml
-#   -> "Configuration file is valid!"
-#      (3 functions, 1 LLM — see README for the full summary)
+#   NVIDIA_API_KEY=<key> nat run --config_file workflow.yml \
+#       --input "What is the NIM endpoint URL?"
 # The validator resolves the custom `nim_agent/...` function types
 # only when the package is installed, because NAT discovers
 # components from installed packages via entry points.
@@ -13,12 +15,15 @@
 # `nat.tool` plugin fails to import in this venv (its nvidia_rag
 # module needs langchain_core, which is not installed). It does not
 # block validation.
-# `nat run` is still untested: this config declares components only
-# (no workflow/agent section), so running it end-to-end would need
-# an agent workflow plus a live key. The verified paths in this repo
-# are the Python API (nim_agent.nat_tools — functions registered in
-# NAT's global type registry, covered by tests/test_nat_tools.py)
-# and `python -m nim_agent ask ...` (see README).
+# There is no built-in `react_agent` type in NAT 1.9.0 as installed:
+# the template's `react_agent` tag does not validate (the validator's
+# discriminator lists no such tag), so the workflow is the repo's own
+# agent loop registered as a NAT function (`nim_agent_workflow` in
+# nim_agent/nat_workflow.py), the same pattern as the tools. The
+# verified paths in this repo are the Python API
+# (nim_agent.nat_tools — functions registered in NAT's global type
+# registry, covered by tests/test_nat_tools.py), `nat run` (this
+# config), and `python -m nim_agent ask ...` (see README).
 
 llms:
   nim_llm:
@@ -26,6 +31,10 @@ llms:
     model_name: nvidia/nemotron-3.5-lightning-30b-a3b
     base_url: https://integrate.api.nvidia.com/v1
     # api_key is read from NVIDIA_API_KEY at runtime; never put a key here.
+    # max_tokens 1500 matches the repo client's ceiling: reasoning models
+    # spend most of the budget on reasoning tokens (measured ~1900 on the
+    # explainer prompt; the agent's plan calls use ~400).
+    max_tokens: 1500
 
 functions:
   calculator:
@@ -34,3 +43,7 @@ functions:
     _type: nim_agent/nim_agent_search_docs
   lookup_config:
     _type: nim_agent/nim_agent_lookup_config
+
+workflow:
+  _type: nim_agent/nim_agent_workflow
+  llm_name: nim_llm
