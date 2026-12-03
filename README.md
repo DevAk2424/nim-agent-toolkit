@@ -189,9 +189,9 @@ Cerebras is the second live provider, added because the free Llama
 hosts kept disappearing: NIM retired every Meta model, Groq moved
 Llama to enterprise-only, and a free Cerebras key serves only
 `gpt-oss-120b` + `qwen-3.8-27b`. The default model is `gpt-oss-120b`
-(the model the key actually serves). The key was used transiently for
-this run and is not stored in the repo; set `CEREBRAS_API_KEY` (or
-store it in the `custom.cerebras` vault connector) to use the provider.
+(the model the key actually serves). The key is stored in the
+`custom.cerebras` vault connector (never in this repo); set
+`CEREBRAS_API_KEY` to use the provider locally instead.
 
 One live question, verbatim:
 
