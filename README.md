@@ -5,10 +5,10 @@
 A small Python agent that answers questions over a local document set
 using RAG, with real tool use (calculator, document search, config
 lookup) and a groundedness eval harness. The model sits behind one
-small interface (`LLMClient.complete`), so the agent works with
-NVIDIA NIM (the default), OpenAI, Claude (Anthropic), Cerebras, or
-Meta Llama — switch providers with `--provider` or `LLM_PROVIDER`,
-no code changes. Built with the NeMo Agent Toolkit (`nvidia-nat`,
+small interface (`LLMClient.complete`) — switch providers with
+`--provider` or `LLM_PROVIDER`, no code changes. NIM and Cerebras
+are verified live; OpenAI, Claude, and Llama are implemented and
+request-tested. Built with the NeMo Agent Toolkit (`nvidia-nat`,
 CLI `nat`).
 
 Every answer carries its `source` so mock/template output can never
