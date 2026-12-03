@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="860" height="440" viewBox="0 0 860 440" role="img" font-family="Helvetica, Arial, sans-serif">
-  <title>Provider layer — planner and synthesizer call one LLMClient interface; NIM, OpenAI, Anthropic, Meta, and mock clients behind it</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="452" viewBox="0 0 860 452" role="img" font-family="Helvetica, Arial, sans-serif">
+  <title>Provider layer — planner and synthesizer call one LLMClient interface; NIM, OpenAI, Anthropic, Cerebras, Meta, and mock clients behind it</title>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#6b7c8d"/>
@@ -35,44 +35,52 @@
   <text class="box-sub" x="430" y="209" text-anchor="middle">complete(prompt, system=None) -&gt; str · make_client(provider) picks one</text>
 
   <!-- Providers -->
-  <rect class="accent" x="15" y="300" width="150" height="88" rx="2"/>
-  <text class="box-title" x="90" y="324" text-anchor="middle">NIM · default</text>
-  <text class="box-sub-sm" x="90" y="342" text-anchor="middle">llama-3.1-8b-instruct</text>
-  <text class="box-sub-sm" x="90" y="358" text-anchor="middle">NVIDIA_API_KEY</text>
-  <text class="box-sub-sm" x="90" y="374" text-anchor="middle">OpenAI-compatible API</text>
+  <rect class="accent" x="8" y="300" width="132" height="96" rx="2"/>
+  <text class="box-title" x="74" y="322" text-anchor="middle">NIM · default</text>
+  <text class="box-sub-sm" x="74" y="338" text-anchor="middle">nvidia/nemotron-3.5-</text>
+  <text class="box-sub-sm" x="74" y="352" text-anchor="middle">lightning-30b-a3b</text>
+  <text class="box-sub-sm" x="74" y="366" text-anchor="middle">NVIDIA_API_KEY</text>
+  <text class="box-sub-sm" x="74" y="380" text-anchor="middle">OpenAI-compatible API</text>
 
-  <rect class="box" x="185" y="300" width="150" height="88" rx="2"/>
-  <text class="box-title" x="260" y="324" text-anchor="middle">OpenAI</text>
-  <text class="box-sub-sm" x="260" y="342" text-anchor="middle">gpt-4o-mini</text>
-  <text class="box-sub-sm" x="260" y="358" text-anchor="middle">OPENAI_API_KEY</text>
-  <text class="box-sub-sm" x="260" y="374" text-anchor="middle">chat completions API</text>
+  <rect class="box" x="148" y="300" width="132" height="96" rx="2"/>
+  <text class="box-title" x="214" y="322" text-anchor="middle">OpenAI</text>
+  <text class="box-sub-sm" x="214" y="338" text-anchor="middle">gpt-4o-mini</text>
+  <text class="box-sub-sm" x="214" y="352" text-anchor="middle">OPENAI_API_KEY</text>
+  <text class="box-sub-sm" x="214" y="366" text-anchor="middle">chat completions API</text>
 
-  <rect class="box" x="355" y="300" width="150" height="88" rx="2"/>
-  <text class="box-title" x="430" y="324" text-anchor="middle">Anthropic (Claude)</text>
-  <text class="box-sub-sm" x="430" y="342" text-anchor="middle">claude-sonnet-4-20250514</text>
-  <text class="box-sub-sm" x="430" y="358" text-anchor="middle">ANTHROPIC_API_KEY</text>
-  <text class="box-sub-sm" x="430" y="374" text-anchor="middle">Messages API</text>
+  <rect class="box" x="288" y="300" width="132" height="96" rx="2"/>
+  <text class="box-title" x="354" y="322" text-anchor="middle">Anthropic (Claude)</text>
+  <text class="box-sub-sm" x="354" y="338" text-anchor="middle">claude-sonnet-4-20250514</text>
+  <text class="box-sub-sm" x="354" y="352" text-anchor="middle">ANTHROPIC_API_KEY</text>
+  <text class="box-sub-sm" x="354" y="366" text-anchor="middle">Messages API</text>
 
-  <rect class="box" x="525" y="300" width="150" height="88" rx="2"/>
-  <text class="box-title" x="600" y="324" text-anchor="middle">Meta (Llama)</text>
-  <text class="box-sub-sm" x="600" y="342" text-anchor="middle">llama-3.1-70b-instruct</text>
-  <text class="box-sub-sm" x="600" y="358" text-anchor="middle">LLAMA_API_KEY</text>
-  <text class="box-sub-sm" x="600" y="374" text-anchor="middle">OpenAI-compatible host</text>
+  <rect class="box" x="428" y="300" width="132" height="96" rx="2"/>
+  <text class="box-title" x="494" y="322" text-anchor="middle">Cerebras</text>
+  <text class="box-sub-sm" x="494" y="338" text-anchor="middle">gpt-oss-120b</text>
+  <text class="box-sub-sm" x="494" y="352" text-anchor="middle">CEREBRAS_API_KEY</text>
+  <text class="box-sub-sm" x="494" y="366" text-anchor="middle">OpenAI-compatible API</text>
 
-  <rect class="box" x="695" y="300" width="150" height="88" rx="2"/>
-  <text class="box-title" x="770" y="324" text-anchor="middle">Mock (offline)</text>
-  <text class="box-sub-sm" x="770" y="342" text-anchor="middle">rule-based</text>
-  <text class="box-sub-sm" x="770" y="358" text-anchor="middle">no key needed</text>
-  <text class="box-sub-sm" x="770" y="374" text-anchor="middle">deterministic · tests</text>
+  <rect class="box" x="568" y="300" width="132" height="96" rx="2"/>
+  <text class="box-title" x="634" y="322" text-anchor="middle">Meta (Llama)</text>
+  <text class="box-sub-sm" x="634" y="338" text-anchor="middle">llama-3.1-70b-instruct</text>
+  <text class="box-sub-sm" x="634" y="352" text-anchor="middle">LLAMA_API_KEY</text>
+  <text class="box-sub-sm" x="634" y="366" text-anchor="middle">OpenAI-compatible host</text>
+
+  <rect class="box" x="708" y="300" width="132" height="96" rx="2"/>
+  <text class="box-title" x="774" y="322" text-anchor="middle">Mock (offline)</text>
+  <text class="box-sub-sm" x="774" y="338" text-anchor="middle">rule-based</text>
+  <text class="box-sub-sm" x="774" y="352" text-anchor="middle">no key needed</text>
+  <text class="box-sub-sm" x="774" y="366" text-anchor="middle">deterministic · tests</text>
 
   <!-- Edges -->
   <path class="edge" d="M230,112 V170" marker-end="url(#arrow)"/>
   <path class="edge" d="M630,112 V170" marker-end="url(#arrow)"/>
-  <path class="edge" d="M90,222 V300" marker-end="url(#arrow)"/>
-  <path class="edge" d="M260,222 V300" marker-end="url(#arrow)"/>
-  <path class="edge" d="M430,222 V300" marker-end="url(#arrow)"/>
-  <path class="edge" d="M600,222 V300" marker-end="url(#arrow)"/>
-  <path class="edge" d="M770,222 V300" marker-end="url(#arrow)"/>
+  <path class="edge" d="M74,222 V300" marker-end="url(#arrow)"/>
+  <path class="edge" d="M214,222 V300" marker-end="url(#arrow)"/>
+  <path class="edge" d="M354,222 V300" marker-end="url(#arrow)"/>
+  <path class="edge" d="M494,222 V300" marker-end="url(#arrow)"/>
+  <path class="edge" d="M634,222 V300" marker-end="url(#arrow)"/>
+  <path class="edge" d="M774,222 V300" marker-end="url(#arrow)"/>
 
-  <text class="foot" x="40" y="420">Switch with --provider nim | openai | anthropic | meta or LLM_PROVIDER. Live calls need that provider's key; only the mock runs offline.</text>
+  <text class="foot" x="40" y="430">Switch with --provider nim | openai | anthropic | cerebras | meta or LLM_PROVIDER. Live calls need a key; only the mock runs offline.</text>
 </svg>
